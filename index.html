@@ -188,6 +188,23 @@
   .float{position:fixed;font-size:1.5rem;opacity:.18;z-index:0;animation:floaty 9s ease-in-out infinite;pointer-events:none}
   @keyframes floaty{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-26px) rotate(12deg)}}
 
+  /* ---------- MEET THE TEAM ---------- */
+  .team-ann{background:linear-gradient(90deg,var(--pink),var(--purple));color:#fff;text-align:center;padding:9px 40px 9px 14px;font-family:'Fredoka One',cursive;font-size:.75rem;position:relative;border-bottom:3px solid #1E1E2F}
+  .team-ann a{color:#FFD23F;text-decoration:underline}
+  .team-ann button{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:#fff;font-size:1rem;cursor:pointer}
+  .team-news{max-width:760px;margin:0 auto 24px;background:linear-gradient(135deg,var(--pink),var(--purple));color:#fff;border:4px solid var(--ink);border-radius:28px;box-shadow:6px 6px 0 var(--ink);padding:22px 24px;text-align:center}
+  .team-news h3{font-family:'Fredoka One',cursive;font-size:1.35rem;margin-bottom:8px}
+  .team-news p{font-size:.85rem;font-weight:700;line-height:1.8}
+  .team-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px;max-width:1000px;margin:0 auto}
+  .team-card{background:var(--white);color:var(--ink);border:4px solid var(--ink);border-radius:26px;box-shadow:5px 5px 0 var(--ink);padding:20px 16px;text-align:center;transition:transform .15s ease}
+  .team-card:hover{transform:translateY(-4px) rotate(-1deg)}
+  .team-card .tav{font-size:2.8rem;line-height:1}
+  .team-card h4{font-family:'Fredoka One',cursive;font-size:1.2rem;margin-top:8px}
+  .team-card .trole{display:inline-block;background:var(--lime);color:#1E1E2F;border:2.5px solid var(--ink);border-radius:999px;font-family:'Fredoka One',cursive;font-size:.65rem;padding:3px 12px;margin:6px 0 8px}
+  .team-card.founder .trole{background:var(--yellow)}
+  .team-card p{font-size:.78rem;font-weight:600;line-height:1.7;margin-bottom:8px}
+  .team-card .tcatch{font-family:'Fredoka One',cursive;color:var(--pink);font-size:.85rem}
+  .team-card .tboss{font-size:.62rem;font-weight:700;color:var(--purple);margin-top:6px}
   /* ---------- SECTION SHELLS ---------- */
   .section{max-width:1050px;margin:0 auto;padding:40px 18px 10px;position:relative;z-index:1}
   .sec-title{text-align:center;font-size:clamp(1.4rem,5vw,2rem);margin-bottom:6px}
@@ -430,6 +447,12 @@
   <span class="flash-timer" id="flashTimer"></span>
 </div>
 
+<!-- ═══ TEAM ANNOUNCEMENT STRIP ═══ -->
+<div class="team-ann" id="teamAnn" style="display:none">
+  <span>📣 SlimeVille just got a bigger team! <a href="#team">Meet everyone 👯</a></span>
+  <button onclick="dismissTeamAnn()" aria-label="Dismiss">✕</button>
+</div>
+
 <!-- ═══ SPIN WHEEL POPUP (first visit) ═══ -->
 <div class="wheel-overlay" id="wheelOverlay">
   <div class="wheel-modal">
@@ -478,7 +501,7 @@
   <span class="splat" style="right:9%;top:22px;animation-delay:1s">💖</span>
   <img src="logo.png" alt="SlimeVille — squish stretch repeat" class="logo-img">
   <nav class="nav">
-    <a href="#shop">🧪 Shop</a><a href="#story">📖 Our Story</a><a href="#collab">💜 Collab Drop</a><a href="#worldtour">🌍 World Tour</a><a href="#backtoschool">🎒 Back to School</a><a href="#wizard">🧙 Butterbeer</a><a href="#builder">🎨 Build a Jar</a><a href="#mixmatch">🛍️ Mix &amp; Match</a><a href="#quiz">🎨 Slime Quiz</a><a href="#minigame">🎮 Squish Game</a><a href="#memorygame">🧠 Memory Match</a><a href="#tracker">📦 Track Order</a><a href="#referral">🏆 Refer a Friend</a><a href="#gallery">🖼️ Gallery</a><a href="#reviews">⭐ Reviews</a><a href="#faq">❓ FAQ</a>
+    <a href="#shop">🧪 Shop</a><a href="#story">📖 Our Story</a><a href="#team">👯 Meet the Team</a><a href="#collab">💜 Collab Drop</a><a href="#worldtour">🌍 World Tour</a><a href="#backtoschool">🎒 Back to School</a><a href="#wizard">🧙 Butterbeer</a><a href="#builder">🎨 Build a Jar</a><a href="#mixmatch">🛍️ Mix &amp; Match</a><a href="#quiz">🎨 Slime Quiz</a><a href="#minigame">🎮 Squish Game</a><a href="#memorygame">🧠 Memory Match</a><a href="#tracker">📦 Track Order</a><a href="#referral">🏆 Refer a Friend</a><a href="#gallery">🖼️ Gallery</a><a href="#reviews">⭐ Reviews</a><a href="#faq">❓ FAQ</a>
     <button class="dark-toggle" id="langToggle" onclick="toggleLang()" aria-label="Toggle Arabic">🌐 العربية</button>
     <select class="music-select" id="musicSelect" onchange="changeMusic(this.value)">
       <option value="off">🎵 Music: Off</option>
@@ -549,6 +572,43 @@
     <p>So we built SlimeVille — a place where every single jar is still <b>hand-mixed, hand-scented, and hand-sprinkled</b> with the same care as batch number one. No factories, no shortcuts. Just really, really good slime.</p>
     <p>We're a small team with a simple mission: <b>squish, stretch, repeat</b> — and make Dubai a little more satisfying, one jar at a time. 💚</p>
     <p style="border-top:3px dashed var(--ink);padding-top:16px;margin-top:18px;">And SlimeVille just got bigger! We're now <b>two co-founders</b> — best friends who decided that making slime together beats making it alone. One of us handles the mixing, the labels and the shop; the other brings the designs, the ideas, and (coming this August 🎬) the videos. Same slime, same love, double the chaos. 💚💜</p>
+  </div>
+</section>
+
+<!-- ═══ MEET THE TEAM ═══ -->
+<section class="section" id="team">
+  <h2 class="sec-title">Meet the Team 👯</h2>
+  <p class="sec-sub">the humans behind every jar</p>
+  <div class="team-news">
+    <h3>📣 SlimeVille is growing!</h3>
+    <p>We started as two best friends in a Dubai kitchen. Now we're a whole squad. Say hi to the new team members helping us make more slime, answer more messages, and take over the world (gently, with glitter). 💚💜</p>
+  </div>
+  <div class="team-grid">
+    <div class="team-card founder">
+      <div class="tav">🧪</div><h4>Amy</h4><div class="trole">Co-Founder</div>
+      <p>The mixing, the labels and the shop. Still hand-makes every jar like it's batch number one.</p>
+      <div class="tboss">🇦🇪 Chief Slime Officer</div>
+    </div>
+    <div class="team-card founder">
+      <div class="tav">💜</div><h4>Imany</h4><div class="trole">Co-Founder</div>
+      <p>The designs, the ideas and the videos. Designed our very first clear slime, Peach Bliss, from scratch.</p>
+      <div class="tboss">🇩🇪 Chief Sparkle Officer</div>
+    </div>
+    <div class="team-card">
+      <div class="tav">🧃</div><h4>Eliza</h4><div class="trole">Amy's Assistant</div>
+      <p>Chief Vibes &amp; Schedules Officer. Keeps Amy's day (and her 'quick favours') under control.</p>
+      <div class="tcatch">&ldquo;woman!!!!&rdquo;</div>
+    </div>
+    <div class="team-card">
+      <div class="tav">💅</div><h4>Darina</h4><div class="trole">Imany's Assistant</div>
+      <p>Head of Sparkle Operations. So busy she hired her own assistant the same week.</p>
+      <div class="tcatch">&ldquo;STOP USING AIIIIIIIIII&rdquo;</div>
+    </div>
+    <div class="team-card">
+      <div class="tav">📋</div><h4>Roya</h4><div class="trole">Darina's Assistant</div>
+      <p>Assistant to the Assistant. Does an unreasonable amount of work and says it's already done.</p>
+      <div class="tcatch">&ldquo;it's giving... handled ✅&rdquo;</div>
+    </div>
   </div>
 </section>
 
@@ -2616,6 +2676,17 @@ function downloadReceipt(){
   link.href = canvas.toDataURL("image/png");
   link.click();
 }
+
+/* ---------- team announcement strip ---------- */
+function dismissTeamAnn(){
+  var el=document.getElementById("teamAnn"); if(el) el.style.display="none";
+  try{ localStorage.setItem("sv-team-ann-dismissed","1"); }catch(e){}
+}
+(function(){
+  var el=document.getElementById("teamAnn"); if(!el) return;
+  var gone=false; try{ gone = localStorage.getItem("sv-team-ann-dismissed")==="1"; }catch(e){}
+  if(!gone) el.style.display="block";
+})();
 </script>
 </body>
 </html>
