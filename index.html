@@ -585,13 +585,15 @@
   </div>
   <div class="team-grid">
     <div class="team-card founder">
-      <div class="tav">🧪</div><h4>Amy</h4><div class="trole">Co-Founder</div>
+      <div class="tav">🎀</div><h4>Amy</h4><div class="trole">Co-Founder</div>
       <p>The mixing, the labels and the shop. Still hand-makes every jar like it's batch number one.</p>
+      <div class="tcatch">&ldquo;slayyyyyyy&rdquo;</div>
       <div class="tboss">🇦🇪 Chief Slime Officer</div>
     </div>
     <div class="team-card founder">
       <div class="tav">💜</div><h4>Imany</h4><div class="trole">Co-Founder</div>
       <p>The designs, the ideas and the videos. Designed our very first clear slime, Peach Bliss, from scratch.</p>
+      <div class="tcatch">&ldquo;SORRY!!!&rdquo;</div>
       <div class="tboss">🇩🇪 Chief Sparkle Officer</div>
     </div>
     <div class="team-card">
@@ -607,7 +609,7 @@
     <div class="team-card">
       <div class="tav">📋</div><h4>Roya</h4><div class="trole">Darina's Assistant</div>
       <p>Assistant to the Assistant. Does an unreasonable amount of work and says it's already done.</p>
-      <div class="tcatch">&ldquo;it's giving... handled ✅&rdquo;</div>
+      <div class="tcatch">&ldquo;nice&rdquo;</div>
     </div>
   </div>
 </section>
@@ -2686,6 +2688,24 @@ function dismissTeamAnn(){
   var el=document.getElementById("teamAnn"); if(!el) return;
   var gone=false; try{ gone = localStorage.getItem("sv-team-ann-dismissed")==="1"; }catch(e){}
   if(!gone) el.style.display="block";
+})();
+
+/* ---------- Meet the Team: cards can be edited from the dashboard (Admin tab) ---------- */
+(async function loadTeamRoster(){
+  try{
+    const grid = document.querySelector("#team .team-grid"); if(!grid) return;
+    const r = await fetch(FIREBASE_URL + "/team/roster.json"); if(!r.ok) return;
+    const d = await r.json(); if(!d) return;
+    const list = Object.values(d).filter(c => c && c.name).sort((a,b) => (a.order||0) - (b.order||0));
+    if(!list.length) return;
+    const e = x => String(x==null?"":x).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    grid.innerHTML = list.map(c => `<div class="team-card ${c.kind==="founder"?"founder":""}">
+      <div class="tav">${e(c.emoji||"🫧")}</div><h4>${e(c.name)}</h4><div class="trole">${e(c.role||"")}</div>
+      ${c.desc?`<p>${e(c.desc)}</p>`:""}
+      ${c.catch?`<div class="tcatch">&ldquo;${e(c.catch)}&rdquo;</div>`:""}
+      ${c.tag?`<div class="tboss">${e(c.tag)}</div>`:""}
+    </div>`).join("");
+  }catch(err){}
 })();
 </script>
 </body>
