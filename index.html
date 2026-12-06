@@ -276,6 +276,14 @@
   .rev.empty-slot{border-style:dashed;background:rgba(255,255,255,.6)}
   .rev.empty-slot .quote{color:var(--purple);font-style:italic}
 
+  /* ---------- LIVE REVIEWS + AWAY ---------- */
+  .rev-form{max-width:520px;margin:22px auto 0;background:var(--white);border:4px solid var(--ink);border-radius:24px;padding:20px;box-shadow:5px 5px 0 var(--ink);display:none}
+  .rev-form.open{display:block}
+  .rev-form input,.rev-form select,.rev-form textarea{width:100%;font-family:'Comfortaa',cursive;font-weight:700;font-size:.85rem;border:3px solid var(--ink);border-radius:14px;padding:10px 12px;margin-bottom:10px;background:var(--pink-soft);color:var(--ink)}
+  .rev-form textarea{min-height:80px;resize:vertical}
+  .rev-form .rf-row{display:flex;gap:10px}
+  .rev-open-btn{display:block;margin:20px auto 0;font-family:'Fredoka One',cursive;font-size:.9rem;background:var(--lime);color:#1E1E2F;border:3px solid var(--ink);border-radius:999px;padding:11px 24px;cursor:pointer;box-shadow:3px 3px 0 var(--ink)}
+  .chat-away{background:#FFF6C9;color:#1E1E2F;border:2.5px dashed #1E1E2F;border-radius:14px;padding:10px 12px;font-size:.74rem;font-weight:700;line-height:1.6;margin-bottom:10px}
   /* ---------- FAQ ---------- */
   .faq{max-width:720px;margin:0 auto}
   details{background:var(--white);border:3.5px solid var(--ink);border-radius:18px;margin-bottom:12px;box-shadow:4px 4px 0 var(--ink);overflow:hidden}
@@ -856,9 +864,17 @@
       <div class="who">— You?</div>
     </div>
   </div>
+  <button class="rev-open-btn" onclick="document.getElementById('revForm').classList.toggle('open')">✍️ Leave a review</button>
+  <div class="rev-form" id="revForm">
+    <input id="rvName" maxlength="30" placeholder="Your first name">
+    <div class="rf-row"><input id="rvArea" maxlength="30" placeholder="Area (optional)"><select id="rvStars"><option value="5">★★★★★</option><option value="4">★★★★</option><option value="3">★★★</option></select></div>
+    <textarea id="rvText" maxlength="300" placeholder="What did you think of your slime? 💚"></textarea>
+    <button class="rev-open-btn" style="margin:0" onclick="submitReview()">Send my review 💌</button>
+    <p id="rvMsg" style="font-size:.75rem;font-weight:700;margin-top:10px;color:var(--purple)"></p>
+  </div>
 </section>
 
-<!-- ═══ FAQ ═══ -->
+<!-- ═══ FAQ ═══
 <section class="section" id="faq">
   <h2 class="sec-title">Questions? Answers! ❓</h2>
   <p class="sec-sub">everything you're wondering</p>
@@ -2705,6 +2721,59 @@ function dismissTeamAnn(){
       ${c.catch?`<div class="tcatch">&ldquo;${e(c.catch)}&rdquo;</div>`:""}
       ${c.tag?`<div class="tboss">${e(c.tag)}</div>`:""}
     </div>`).join("");
+  }catch(err){}
+})();
+
+/* ---------- live promo codes (made in the dashboard) ---------- */
+(async function loadLivePromos(){
+  try{
+    const r = await fetch(FIREBASE_URL + "/promos.json"); if(!r.ok) return;
+    const d = await r.json(); if(!d) return;
+    const today = new Date().toISOString().slice(0,10);
+    Object.entries(d).forEach(([code,p]) => {
+      if(!p || p.active === false || (p.expires && p.expires < today)) return;
+      if(p.type === "percent" && Number(p.percent) > 0) PROMO_CODES[code.toUpperCase()] = {type:"percent", label:p.label || (p.percent + "% off 🎟️"), percent:Number(p.percent)};
+      else if(p.type === "free_delivery") PROMO_CODES[code.toUpperCase()] = {type:"free_delivery", label:p.label || "Free delivery 🎟️", discount:Number(p.discount)||5};
+    });
+  }catch(e){}
+})();
+
+/* ---------- customer reviews (approved in the dashboard) ---------- */
+(async function loadApprovedReviews(){
+  try{
+    const grid = document.querySelector("#reviews .rev-grid"); if(!grid) return;
+    const r = await fetch(FIREBASE_URL + "/reviews.json"); if(!r.ok) return;
+    const d = await r.json(); if(!d) return;
+    const list = Object.values(d).filter(x => x && x.text).sort((a,b) => (b.at||0) - (a.at||0)).slice(0,9);
+    if(!list.length) return;
+    const e = x => String(x==null?"":x).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    const cards = list.map(x => `<div class="rev"><div class="stars">${"★".repeat(Math.max(1,Math.min(5,Number(x.stars)||5)))}</div><div class="quote">"${e(x.text)}"</div><div class="who">— ${e(x.name||"A happy squisher")}${x.area?", "+e(x.area):""} 💚</div></div>`).join("");
+    const empties = grid.querySelectorAll(".empty-slot"); empties.forEach((el,i) => { if(i > 0) el.remove(); });
+    grid.querySelector(".rev").insertAdjacentHTML("afterend", cards);
+  }catch(err){}
+})();
+async function submitReview(){
+  const msg = document.getElementById("rvMsg"), name = document.getElementById("rvName").value.trim(), text = document.getElementById("rvText").value.trim();
+  if(!name || !text){ msg.textContent = "Add your name and a review first 💌"; return; }
+  try{ if(localStorage.getItem("sv-review-sent") === new Date().toDateString()){ msg.textContent = "Thank you! You already sent one today 💚"; return; } }catch(e){}
+  try{
+    const r = await fetch(FIREBASE_URL + "/reviewsPending.json", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({name, area:document.getElementById("rvArea").value.trim(), stars:Number(document.getElementById("rvStars").value)||5, text, at:Date.now()})});
+    if(!r.ok) throw 0;
+    msg.textContent = "Thank you!! We'll read it and put it up soon 💚"; document.getElementById("rvText").value = "";
+    try{ localStorage.setItem("sv-review-sent", new Date().toDateString()); }catch(e){}
+  }catch(err){ msg.textContent = "Hmm, couldn't send that. Try again? 😕"; }
+}
+
+/* ---------- away mode notice in the chat bubble ---------- */
+(async function loadAwayNotice(){
+  try{
+    const r = await fetch(FIREBASE_URL + "/chatSettings.json"); if(!r.ok) return;
+    const s = await r.json(); if(!s || !s.away) return;
+    const body = document.getElementById("chatWidgetBody"); if(!body) return;
+    const e = x => String(x==null?"":x).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    const div = document.createElement("div"); div.className = "chat-away";
+    div.innerHTML = "🏖️ " + e(s.message || "We're away right now. Leave a message!") + (s.backAt ? "<br>Back: <b>" + e(s.backAt) + "</b>" : "");
+    body.insertBefore(div, body.firstChild);
   }catch(err){}
 })();
 </script>

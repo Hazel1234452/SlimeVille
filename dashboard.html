@@ -225,6 +225,26 @@
   .tm-themes button.on{background:var(--yellow);box-shadow:2px 2px 0 var(--ink)}
   .tm-sw{display:inline-block;width:30px;height:30px;border-radius:8px;border:2px solid var(--ink);flex-shrink:0}
 
+  .tm-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:10px;margin:10px 0}
+  .tm-tile{background:var(--purple-soft);border:2.5px solid var(--ink);border-radius:16px;padding:10px 6px;text-align:center;font-size:.62rem;font-weight:700;line-height:1.4}
+  .tm-tile b{display:block;font-family:'Fredoka One',cursive;font-size:1.35rem;color:var(--pink);font-weight:400;word-break:break-word}
+  .tm-acts{list-style:none;margin-top:6px}
+  .tm-acts li{padding:8px 4px;border-bottom:1.5px dashed #ddd;font-size:.8rem;font-weight:700;line-height:1.5}
+  .tm-bars{display:flex;align-items:flex-end;gap:4px;height:150px;margin-top:12px}
+  .tm-bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+  .tm-bar i{display:block;width:100%;background:linear-gradient(180deg,var(--pink),var(--purple));border:2px solid var(--ink);border-radius:8px 8px 0 0;min-height:2px}
+  .tm-bar span{font-size:.5rem;font-weight:700;margin-top:3px;color:#777;height:10px}
+  .tm-prog{height:22px;border:3px solid var(--ink);border-radius:999px;background:var(--white);overflow:hidden;margin:6px 0 2px}
+  .tm-prog>div{height:100%;background:linear-gradient(90deg,var(--lime),var(--yellow),var(--pink));transition:width .5s}
+  .tm-modal{position:fixed;inset:0;background:rgba(30,30,47,.55);z-index:700;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow-y:auto}
+  .tm-modal .card{background:var(--white);border:4px solid var(--ink);border-radius:26px;box-shadow:6px 6px 0 var(--ink);max-width:560px;width:100%;padding:22px;margin-top:4vh}
+  .tm-two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+  .tm-vip{background:var(--yellow);border:2px solid var(--ink);border-radius:999px;font-size:.55rem;padding:1px 7px;margin-left:4px;font-family:'Comfortaa',cursive}
+  .tm-list-row{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1.5px dashed #ddd;font-size:.76rem;font-weight:700}
+  .tm-chks{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0}
+  .tm-chk{display:flex;gap:6px;align-items:center;font-size:.76rem;font-weight:700;cursor:pointer}
+  .tm-chk input{width:18px;height:18px;accent-color:var(--pink)}
+  @media(max-width:620px){.tm-two{grid-template-columns:1fr}}
   .tm-chat{display:flex;gap:12px;min-height:440px}
   .tm-clist{width:220px;flex-shrink:0;border-right:2.5px solid var(--ink);padding-right:10px;max-height:540px;overflow-y:auto}
   .tm-citem{display:flex;gap:8px;align-items:center;padding:8px;border-radius:12px;cursor:pointer;margin-bottom:4px}
@@ -1537,6 +1557,489 @@ function chatTab(h){
   chatT = setInterval(() => { if(curTab !== "chat"){ clearInterval(chatT); return; } drawMsgs(false); drawList(); }, 5000);
 }
 
+/* ============ VIP (Amy only) ============ */
+const num = x => Number(x) || 0;
+const localDay = d => new Date(d).toLocaleDateString("en-CA");
+const flavName = id => { try{ const f = FLAVORS.find(x => x.id === id); return f ? f.emoji + " " + f.name : String(id||"?"); }catch(e){ return String(id||"?"); } };
+async function fetchJson(path){ const r = await fetch(FB + path); if(!r.ok) throw new Error("HTTP " + r.status); return r.json(); }
+async function getOrders(){
+  const d = (await fetchJson("/orders.json")) || {};
+  return Object.entries(d).map(([k,v]) => ({k, ...v})).sort((a,b) => new Date(b.createdAt||0) - new Date(a.createdAt||0));
+}
+const itemsText = o => Array.isArray(o.order) ? o.order.join(", ") : String(o.order||"").split("\n").filter(Boolean).join(", ");
+const firstName = n => String(n||"").trim().split(/\s+/)[0] || "there";
+function confetti(n){
+  for(let i = 0; i < (n||40); i++){
+    const s = document.createElement("span"); s.className = "confetti";
+    s.textContent = pick(["🎀","💚","✨","🫧","🎉","💜"]);
+    s.style.left = Math.random()*100 + "vw"; s.style.animationDuration = (2 + Math.random()*2.5) + "s";
+    document.body.appendChild(s); setTimeout(() => s.remove(), 5500);
+  }
+}
+const PEP = ["You built this from a kitchen counter. Be proud. 🎀","Small batches, big dreams. Keep stirring. 🧪","Every jar you pack makes someone's day. 💚","Slay first, spreadsheet later. ✨","Your team has your back (and your 'one tiny things'). 🫠","Today's goal: sell slime, stay sparkly. 🫧","CEO of vibes reporting for duty. 👑","Done is better than perfect. Ship the jar. 📦","You're the reason SlimeVille exists. Act like it. 💅","Hydrate, then dominate. 💧","Plot twist: it's going to be a great day. 🌸","One order at a time. You've got this. 🍓"];
+
+/* ----- briefing ----- */
+async function gatherBriefing(){
+  const [orders, club, notify, flash] = await Promise.all([getOrders(), fetchJson("/club.json").catch(() => null), fetchJson("/notifyMe.json").catch(() => null), fetchJson("/flashSale.json").catch(() => null)]);
+  const today = localDay(new Date());
+  const todays = orders.filter(o => o.createdAt && localDay(o.createdAt) === today);
+  const unpaid = orders.filter(o => !o.paid), toDeliver = orders.filter(o => !o.delivered);
+  const clubArr = club ? Object.values(club) : [], clubToday = clubArr.filter(c => c.joinedAt && localDay(c.joinedAt) === today).length;
+  const nBy = {}; (notify ? Object.values(notify) : []).forEach(n => { nBy[n.productId] = (nBy[n.productId]||0) + 1; });
+  const nTop = Object.entries(nBy).sort((a,b) => b[1]-a[1])[0];
+  const weekAgo = Date.now() - 7*864e5, wk = {};
+  orders.filter(o => new Date(o.createdAt||0) >= weekAgo).forEach(o => Object.entries(o.items||{}).forEach(([id,q]) => { wk[id] = (wk[id]||0) + num(q); }));
+  const top = Object.entries(wk).sort((a,b) => b[1]-a[1])[0];
+  let open = 0;
+  try{ const ls = await Promise.all(["eliza/tasks","eliza/schedule","darina/sparkle","roya/inbox","roya/pile"].map(p => fbGet(p))); ls.forEach(o => { if(o) open += Object.values(o).filter(x => !x.done).length; }); }catch(e){}
+  let unread = 0; try{ unread = (await getConvs()).filter(c => c.unread).length; }catch(e){}
+  const low = [], out = [];
+  try{ FLAVORS.forEach(f => { const s = DB.stock[f.id]; if(s === "out") out.push(f); else if(s === "low" || s === "limited") low.push(f); }); }catch(e){}
+  const flashOn = !!(flash && flash.active && (!flash.endsAt || new Date(flash.endsAt) > new Date()));
+  return {todays, unpaid, toDeliver, clubToday, nTotal: notify ? Object.keys(notify).length : 0, nTop, top, open, unread, low, out, flash, flashOn,
+    revToday: todays.reduce((s,o) => s + num(o.total), 0), unpaidAmt: unpaid.reduce((s,o) => s + num(o.total), 0)};
+}
+function briefingHtml(d){
+  const hr = new Date().getHours(), greet = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
+  const acts = [];
+  if(d.unpaid.length) acts.push(`💸 <b>${d.unpaid.length}</b> order${d.unpaid.length>1?"s":""} still unpaid (AED ${d.unpaidAmt}). Time to chase them.`);
+  if(d.toDeliver.length) acts.push(`📦 <b>${d.toDeliver.length}</b> to deliver.`);
+  if(d.nTotal) acts.push(`🔔 <b>${d.nTotal}</b> restock request${d.nTotal>1?"s":""}${d.nTop?` (top: ${esc(flavName(d.nTop[0]))})`:""}.`);
+  if(d.out.length) acts.push(`🚫 Sold out: ${d.out.map(f => esc(f.emoji+" "+f.name)).join(", ")}.`);
+  if(d.low.length) acts.push(`⚠️ Running low: ${d.low.map(f => esc(f.emoji+" "+f.name)).join(", ")}.`);
+  if(d.unread) acts.push(`💬 <b>${d.unread}</b> unread team chat${d.unread>1?"s":""}.`);
+  if(d.open) acts.push(`✅ <b>${d.open}</b> open task${d.open>1?"s":""} across the team.`);
+  acts.push(d.flashOn ? `🔥 Flash sale is live: ${esc(d.flash.label||"")} ${esc(d.flash.percent||"")}% off.` : "💡 No flash sale running. Want to start one?");
+  return `<div style="font-family:'Playfair Display',serif;font-style:italic;font-weight:700;font-size:1.3rem">${greet}, Amy 🎀</div><p class="hint" style="margin:2px 0 0">${esc(new Date().toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"}))}</p>
+    <div class="tm-tiles"><div class="tm-tile"><b>${d.todays.length}</b>orders today</div><div class="tm-tile"><b>${d.revToday}</b>AED today</div><div class="tm-tile"><b>${d.unpaid.length}</b>unpaid</div><div class="tm-tile"><b>${d.toDeliver.length}</b>to deliver</div><div class="tm-tile"><b>${d.clubToday}</b>new club members</div><div class="tm-tile"><b>${d.top ? esc(flavName(d.top[0])) : "-"}</b>top seller (7 days)</div></div>
+    <h3 style="margin-top:6px">🎯 Do this next</h3><ul class="tm-acts">${acts.map(a => `<li>${a}</li>`).join("")}</ul>
+    <div class="out" style="min-height:0;margin-top:12px">💭 ${esc(pick(PEP))}</div>`;
+}
+async function briefingTab(h){
+  const box = newBox(h); box.innerHTML = "<h3>🌅 Daily Briefing</h3><p class='hint'>Loading...</p>";
+  try{ box.innerHTML = briefingHtml(await gatherBriefing()) + `<div class="btnrow"><button class="btn mini" id="tmBrRef">🔄 Refresh</button></div>`; $("tmBrRef").onclick = () => { h.innerHTML = ""; briefingTab(h); }; }
+  catch(e){ box.innerHTML = "<h3>🌅 Daily Briefing</h3>" + errHtml(); }
+}
+async function showBriefingModal(){
+  try{
+    const d = await gatherBriefing();
+    const m = document.createElement("div"); m.className = "tm-modal tm"; m.id = "tmModal";
+    m.innerHTML = `<div class="card">${briefingHtml(d)}<div class="btnrow"><button class="btn pink" id="tmMOpen">Open full briefing</button><button class="btn" id="tmMClose">Let's go 🎀</button></div></div>`;
+    document.body.appendChild(m);
+    $("tmMClose").onclick = () => m.remove();
+    $("tmMOpen").onclick = () => { m.remove(); showTab("briefing"); };
+  }catch(e){}
+}
+
+/* ----- sales + goals ----- */
+async function salesTab(h){
+  const box = newBox(h); box.innerHTML = "<h3>📈 Sales & Goals</h3><p class='hint'>Loading...</p>";
+  let orders; try{ orders = await getOrders(); }catch(e){ box.innerHTML = "<h3>📈 Sales & Goals</h3>" + errHtml(); return; }
+  const goalBox = newBox(h);
+  let range = 14;
+  function draw(){
+    const days = []; for(let i = range-1; i >= 0; i--){ const d = new Date(); d.setDate(d.getDate()-i); days.push(localDay(d)); }
+    const byDay = {}; days.forEach(d => byDay[d] = {rev:0, n:0});
+    const inRange = orders.filter(o => o.createdAt && byDay[localDay(o.createdAt)]);
+    inRange.forEach(o => { const x = byDay[localDay(o.createdAt)]; x.rev += num(o.total); x.n++; });
+    const rev = inRange.reduce((s,o) => s + num(o.total), 0), paid = inRange.filter(o => o.paid).reduce((s,o) => s + num(o.total), 0);
+    const jars = inRange.reduce((s,o) => s + Object.values(o.items||{}).reduce((a,b) => a + num(b), 0), 0);
+    const max = Math.max(1, ...days.map(d => byDay[d].rev));
+    const best = days.reduce((a,d) => byDay[d].rev > byDay[a].rev ? d : a, days[0]);
+    const flav = {}; inRange.forEach(o => Object.entries(o.items||{}).forEach(([id,q]) => flav[id] = (flav[id]||0) + num(q)));
+    const topF = Object.entries(flav).sort((a,b) => b[1]-a[1]).slice(0,5);
+    const wd = [0,0,0,0,0,0,0]; inRange.forEach(o => { wd[(new Date(o.createdAt).getDay()+6)%7] += num(o.total); });
+    const wmax = Math.max(1, ...wd);
+    const area = {}; inRange.forEach(o => { const a = (o.area||"?").trim(); area[a] = (area[a]||0) + 1; });
+    const topA = Object.entries(area).sort((a,b) => b[1]-a[1]).slice(0,4);
+    const promo = inRange.filter(o => o.promoCode && o.promoCode !== "none").length;
+    box.innerHTML = `<h3>📈 Sales</h3><div class="btnrow" style="margin-top:6px">${[7,14,30].map(n => `<button class="btn mini ${n===range?'pink':''}" data-r="${n}">${n} days</button>`).join("")}</div>
+      <div class="tm-tiles"><div class="tm-tile"><b>${rev}</b>AED booked</div><div class="tm-tile"><b>${paid}</b>AED collected</div><div class="tm-tile"><b>${inRange.length}</b>orders</div><div class="tm-tile"><b>${inRange.length?Math.round(rev/inRange.length):0}</b>avg order (AED)</div><div class="tm-tile"><b>${jars}</b>jars sold</div><div class="tm-tile"><b>${promo}</b>used a promo</div></div>
+      <div class="tm-bars">${days.map(d => `<div class="tm-bar" title="${d}: AED ${byDay[d].rev}, ${byDay[d].n} orders"><i style="height:${Math.max(2,byDay[d].rev/max*100)}%"></i><span>${range<=14||days.indexOf(d)%3===0?d.slice(8):""}</span></div>`).join("")}</div>
+      <p class="hint" style="margin-top:8px">Best day: ${esc(best)} (AED ${byDay[best].rev}). Bars show revenue per day.</p>
+      <div class="tm-two"><div><h3 style="font-size:1rem">🏆 Top flavours</h3>${topF.length?topF.map(([id,q]) => `<div class="tm-list-row"><span style="flex:1">${esc(flavName(id))}</span><b>${q}</b></div>`).join(""):'<p class="hint">No sales in this range yet.</p>'}</div>
+      <div><h3 style="font-size:1rem">📍 Top areas</h3>${topA.length?topA.map(([a,n]) => `<div class="tm-list-row"><span style="flex:1">${esc(a)}</span><b>${n}</b></div>`).join(""):'<p class="hint">Nothing yet.</p>'}</div></div>
+      <h3 style="font-size:1rem;margin-top:12px">📅 Busiest weekdays</h3><div class="tm-bars" style="height:90px">${["M","T","W","T","F","S","S"].map((l,i) => `<div class="tm-bar" title="AED ${wd[i]}"><i style="height:${Math.max(2,wd[i]/wmax*100)}%"></i><span>${l}</span></div>`).join("")}</div>`;
+    box.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { range = Number(b.dataset.r); draw(); });
+  }
+  draw();
+
+  /* monthly goal */
+  const mk = new Date().toISOString().slice(0,7), now = new Date();
+  const monthOrders = orders.filter(o => o.createdAt && localDay(o.createdAt).slice(0,7) === localDay(now).slice(0,7));
+  const mRev = monthOrders.reduce((s,o) => s + num(o.total), 0), mN = monthOrders.length;
+  let goal = {};
+  try{ goal = (await fbGet("goals/"+mk)) || {}; }catch(e){}
+  const dim = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate(), proj = Math.round(mRev / Math.max(1, now.getDate()) * dim);
+  const pr = goal.revenue ? Math.min(100, Math.round(mRev/goal.revenue*100)) : 0, pn = goal.orders ? Math.min(100, Math.round(mN/goal.orders*100)) : 0;
+  goalBox.innerHTML = `<h3>🎯 Monthly Goal (${esc(now.toLocaleDateString("en-GB",{month:"long"}))})</h3><p class="hint">Set a target and watch the bar fill. There's confetti when you hit it. 🎉</p>
+    <div class="addrow"><input type="text" id="tmGRev" inputmode="numeric" placeholder="Revenue goal (AED)" value="${esc(goal.revenue||"")}"><input type="text" id="tmGOrd" inputmode="numeric" placeholder="Orders goal" value="${esc(goal.orders||"")}"><button class="btn" id="tmGSave">Save goal</button></div>
+    <div class="hint" style="margin:6px 0 0">Revenue: AED ${mRev}${goal.revenue?" / "+goal.revenue+" ("+pr+"%)":""}</div><div class="tm-prog"><div style="width:${pr}%"></div></div>
+    <div class="hint" style="margin:6px 0 0">Orders: ${mN}${goal.orders?" / "+goal.orders+" ("+pn+"%)":""}</div><div class="tm-prog"><div style="width:${pn}%"></div></div>
+    <p class="hint" style="margin-top:8px">📊 At this pace you'll finish the month around <b>AED ${proj}</b>.</p>`;
+  $("tmGSave").onclick = async () => {
+    const r = num($("tmGRev").value), o = num($("tmGOrd").value);
+    try{ await fbPut("goals/"+mk, {revenue:r, orders:o, celebrated:false}); toast("Goal saved 🎯"); h.innerHTML = ""; salesTab(h); }catch(e){ toast("Couldn't save 😭"); }
+  };
+  const hit = (goal.revenue && mRev >= goal.revenue) || (goal.orders && mN >= goal.orders);
+  if(hit && !goal.celebrated){ confetti(70); toast("GOAL HIT!!! 🎉🎀 slayyyyyyy"); fbPut("goals/"+mk, {...goal, celebrated:true}).catch(() => {}); }
+}
+
+/* ----- order messenger ----- */
+const MSG_GREET = ["Hi {n}! 💚","Hey {n}! 🎀","Hiii {n} 🫧","Hello {n}! ✨","Hey bestie {n} 💜"];
+const MSG_SIGN = ["— Amy, SlimeVille 🎀","Squish soon! — Amy 💚","With slime and love, Amy 🫧","— Amy x SlimeVille ✨"];
+const MSG_T = {
+  "Confirm order + payment":["Your order is confirmed! 🎉 {items}. Total: AED {total}. Payment: {pay}. We're getting your jars ready now!","We've got your order: {items} (AED {total}). Payment method: {pay}. It's already in the lab! 🧪","Order confirmed ✅ {items}, total AED {total} ({pay}). Delivering to {area} soon!"],
+  "Payment reminder":["Just a friendly nudge 💌 your order ({items}) is AED {total}. Whenever you've paid ({pay}), send a screenshot and we'll ship it right away!","Quick reminder: your order of {items} is waiting on payment (AED {total}). Send the screenshot when you're done and we'll get packing! 📦","Your jars are ready and waiting 🫧 We just need the payment of AED {total} ({pay}) and they're on their way!"],
+  "Out for delivery":["Your slime is on its way to {area}! 🚗💨 {items}. Please keep your phone close so the driver can reach you!","Delivery update 📦 {items} is heading to you in {area} right now! Get ready to squish!","Your order is out for delivery! 🎀 {items}. See you at the door soon!"],
+  "Delivered + review ask":["Hope you're loving your slime! 🫧 If you have a sec, a review or a tagged pic would make our whole week. Thank you for supporting a small business! 💚","Your {items} should have arrived! 🎀 Tell us what you think, and tag @slimeville if you post a pic. We'd love to see it!","Thank you SO much for your order! 💜 If you loved your jars, a review would mean the world to us. Squish on!"],
+  "Delay apology":["So sorry, your order ({items}) is taking a little longer than planned 🙏 We're on it and will update you as soon as it ships. Thank you for your patience!","Small delay on your order, and we're really sorry! 🫧 {items} is still on its way, we'll message you the second it's out for delivery.","Apologies for the wait 💌 your jars are being made with extra love and will be with you soon. Thanks for being patient!"],
+  "Thanks + come back":["Thank you for being such a great SlimeVille customer! 💚 You're officially one of our faves. Next time, use code FLASHSALE or ask us for a surprise! 🎀","You're a SlimeVille star ⭐ thank you for ordering {items}! If you loved it, your friends will too. Share your referral code and you both win! 🫧","Thanks for supporting us 💜 It means everything! We're dropping new flavours soon, so stay tuned!"]
+};
+function waLink(phone, text){
+  let d = String(phone||"").replace(/\D/g,"");
+  if(d.startsWith("00")) d = d.slice(2); else if(d.startsWith("0")) d = "971" + d.slice(1); else if(d.length === 9 && d[0] === "5") d = "971" + d;
+  return d ? "https://wa.me/" + d + "?text=" + encodeURIComponent(text) : "";
+}
+async function messengerTab(h){
+  const box = newBox(h); box.innerHTML = "<h3>💬 Order Messenger</h3><p class='hint'>Loading orders...</p>";
+  let orders; try{ orders = (await getOrders()).slice(0,40); }catch(e){ box.innerHTML = "<h3>💬 Order Messenger</h3>" + errHtml(); return; }
+  if(!orders.length){ box.innerHTML = "<h3>💬 Order Messenger</h3><p class='hint'>No orders yet. They'll show up here! 🫧</p>"; return; }
+  box.innerHTML = `<h3>💬 Order Messenger</h3><p class="hint">Pick an order and a situation. It writes the message for you, ready for WhatsApp.</p>
+    <div class="ctrls"><select id="tmMo">${orders.map((o,i) => `<option value="${i}">${esc(o.name||"?")} · AED ${num(o.total)} · ${o.paid?"paid":"unpaid"} · ${o.delivered?"delivered":"to deliver"} · ${esc(o.dateLabel||"")}</option>`).join("")}</select>
+    <select id="tmMt">${Object.keys(MSG_T).map(k => `<option>${esc(k)}</option>`).join("")}</select></div>
+    <div class="out" id="tmMout"></div><div class="btnrow"><button class="btn" id="tmMnew">🎲 Another version</button><button class="btn pink" id="tmMcopy">📋 Copy</button><a class="btn purple" id="tmMwa" target="_blank" rel="noopener" style="text-decoration:none">💬 Open WhatsApp</a></div>`;
+  const out = $("tmMout"), wa = $("tmMwa");
+  const gen = () => {
+    const o = orders[Number($("tmMo").value)], t = $("tmMt").value;
+    const body = pick(MSG_T[t]).replace(/\{items\}/g, itemsText(o) || "your jars").replace(/\{total\}/g, num(o.total)).replace(/\{pay\}/g, o.payment || "your chosen method").replace(/\{area\}/g, o.area || "your area");
+    out.textContent = pick(MSG_GREET).replace("{n}", firstName(o.name)) + "\n\n" + body + "\n\n" + pick(MSG_SIGN);
+    const link = waLink(o.phone, out.textContent); wa.href = link || "#"; wa.style.opacity = link ? 1 : .4;
+  };
+  ["tmMo","tmMt"].forEach(id => $(id).onchange = gen);
+  $("tmMnew").onclick = gen; $("tmMcopy").onclick = () => copyText(out.textContent);
+  gen();
+}
+
+/* ----- top customers + weekly digest ----- */
+async function clientsTab(h){
+  const box = newBox(h); box.innerHTML = "<h3>🏅 Top Customers</h3><p class='hint'>Loading...</p>";
+  let orders; try{ orders = await getOrders(); }catch(e){ box.innerHTML = "<h3>🏅 Top Customers</h3>" + errHtml(); return; }
+  const people = {};
+  orders.forEach(o => {
+    const key = String(o.phone || o.email || o.name || "?").toLowerCase().replace(/\s+/g,"");
+    const p = people[key] || (people[key] = {name:o.name, phone:o.phone, n:0, total:0, last:o.createdAt, fav:{}});
+    p.n++; p.total += num(o.total); Object.entries(o.items||{}).forEach(([id,q]) => p.fav[id] = (p.fav[id]||0) + num(q));
+  });
+  const list = Object.values(people).sort((a,b) => b.total - a.total).slice(0,15);
+  box.innerHTML = `<h3>🏅 Top Customers</h3><p class="hint">VIP = 3+ orders or AED 300+ spent. Send them some love!</p>` + (list.length ? list.map((p,i) => {
+    const fav = Object.entries(p.fav).sort((a,b) => b[1]-a[1])[0], vip = p.n >= 3 || p.total >= 300;
+    return `<div class="tm-list-row"><span style="width:22px">${i+1}.</span><div style="flex:1;min-width:0"><div>${esc(p.name||"?")}${vip?'<span class="tm-vip">⭐ VIP</span>':""}</div><div class="hint" style="margin:0">${p.n} order${p.n>1?"s":""} · AED ${p.total}${fav?" · loves "+esc(flavName(fav[0])):""}</div></div><button class="btn mini" data-i="${i}">💌 Thank-you</button></div>`; }).join("") : '<p class="hint">No orders yet.</p>');
+  box.querySelectorAll("[data-i]").forEach(b => b.onclick = () => {
+    const p = list[Number(b.dataset.i)];
+    copyText(pick(MSG_GREET).replace("{n}", firstName(p.name)) + "\n\nYou're one of our favourite SlimeVille customers 💚 " + p.n + " order" + (p.n>1?"s":"") + " already, thank you SO much for the love! As a little thank-you, message us for a surprise on your next jar 🎀\n\n" + pick(MSG_SIGN));
+  });
+
+  const db_ = newBox(h);
+  const wk = orders.filter(o => new Date(o.createdAt||0) >= Date.now() - 7*864e5);
+  const rev = wk.reduce((s,o) => s + num(o.total), 0), fl = {};
+  wk.forEach(o => Object.entries(o.items||{}).forEach(([id,q]) => fl[id] = (fl[id]||0) + num(q)));
+  const topF = Object.entries(fl).sort((a,b) => b[1]-a[1])[0];
+  let club = 0; try{ const c = await fetchJson("/club.json"); club = c ? Object.values(c).filter(x => new Date(x.joinedAt||0) >= Date.now() - 7*864e5).length : 0; }catch(e){}
+  const text = `🫧 SlimeVille weekly digest 🎀\n\n📦 Orders: ${wk.length}\n💰 Revenue: AED ${rev}\n🏆 Best seller: ${topF ? flavName(topF[0]) + " (" + topF[1] + " jars)" : "none yet"}\n💌 New Slime Club members: ${club}\n⏳ Still unpaid: ${wk.filter(o => !o.paid).length}\n🚚 Still to deliver: ${wk.filter(o => !o.delivered).length}\n\nGreat work team, keep squishing! 💚`;
+  db_.innerHTML = `<h3>📝 Weekly Digest</h3><p class="hint">Last 7 days, ready to paste or share with the team.</p><div class="out">${esc(text)}</div><div class="btnrow"><button class="btn pink" id="tmDgCopy">📋 Copy</button><button class="btn" id="tmDgSquad">📣 Share to Squad chat</button></div>`;
+  $("tmDgCopy").onclick = () => copyText(text);
+  $("tmDgSquad").onclick = async () => { try{ await sendToChat("squad", text); toast("Shared to Squad! 💬"); }catch(e){ toast("Couldn't share 😭"); } };
+}
+async function sendToChat(id, text){
+  const now = Date.now();
+  await fbPut("chats/"+id+"/"+uid(), {by:PEOPLE[me].name, text, at:now});
+  await fbPut("chatmeta/"+id, {at:now, by:me, text:text.slice(0,50)});
+}
+
+/* ----- alerts ----- */
+let alertCfg = {sound:true, desk:false, orders:true, club:true, notify:true, chat:true}, alertLog = [], seen = null, watchT = null, unseenN = 0, actx = null;
+const titleBase = document.title;
+try{ Object.assign(alertCfg, JSON.parse(localStorage.getItem("sv-vip-alerts")||"{}")); alertLog = JSON.parse(localStorage.getItem("sv-vip-log")||"[]"); }catch(e){}
+function ding(){
+  if(!alertCfg.sound) return;
+  try{
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if(actx.state === "suspended") actx.resume();
+    [[880,0],[1175,.14],[1568,.28]].forEach(([f,t]) => { const o = actx.createOscillator(), g = actx.createGain(), s = actx.currentTime + t;
+      o.type = "sine"; o.frequency.value = f; g.gain.setValueAtTime(.0001,s); g.gain.exponentialRampToValueAtTime(.25,s+.02); g.gain.exponentialRampToValueAtTime(.0001,s+.3);
+      o.connect(g); g.connect(actx.destination); o.start(s); o.stop(s+.32); });
+  }catch(e){}
+}
+function announce(evts){
+  ding();
+  toast(evts[0].text + (evts.length > 1 ? " (+" + (evts.length-1) + " more)" : ""));
+  evts.forEach(e => alertLog.unshift({text:e.text, at:Date.now()}));
+  alertLog = alertLog.slice(0,30);
+  try{ localStorage.setItem("sv-vip-log", JSON.stringify(alertLog)); }catch(e){}
+  unseenN += evts.length; document.title = "(" + unseenN + ") " + titleBase;
+  if(evts.some(e => e.icon === "🛒")) confetti(14);
+  if(alertCfg.desk && "Notification" in window && Notification.permission === "granted"){ try{ new Notification("SlimeVille 🫧", {body: evts[0].text + (evts.length>1?" (+"+(evts.length-1)+" more)":"")}); }catch(e){} }
+  if(curTab === "alerts" && !$("page-team").classList.contains("hidden")) showTab("alerts");
+}
+async function watchTick2(){
+  try{
+    const res = await Promise.all([fetchJson("/orders.json"), fetchJson("/club.json"), fetchJson("/notifyMe.json"), fetchJson("/chats.json")]);
+    const o = res[0] || {}, c = res[1] || {}, n = res[2] || {}, ch = res[3] || {};
+    const cur = {orders:new Set(Object.keys(o)), club:new Set(Object.keys(c)), notify:new Set(Object.keys(n)), chat:new Set()};
+    Object.entries(ch).forEach(([tid,t]) => Object.entries((t && t.messages) || {}).forEach(([mid,m]) => { if(m && m.from !== "owner") cur.chat.add(tid+"/"+mid); }));
+    if(seen){
+      const ev = [];
+      if(alertCfg.orders) cur.orders.forEach(k => { if(!seen.orders.has(k)) ev.push({icon:"🛒", text:"🛒 New order from " + (o[k].name || "someone") + ": AED " + num(o[k].total)}); });
+      if(alertCfg.club) cur.club.forEach(k => { if(!seen.club.has(k)) ev.push({icon:"💌", text:"💌 " + (c[k].name || c[k].email || "Someone") + " joined the Slime Club"}); });
+      if(alertCfg.notify) cur.notify.forEach(k => { if(!seen.notify.has(k)) ev.push({icon:"🔔", text:"🔔 Restock request for " + flavName(n[k].productId)}); });
+      if(alertCfg.chat){ let k2 = 0; cur.chat.forEach(k => { if(!seen.chat.has(k)) k2++; }); if(k2) ev.push({icon:"💬", text:"💬 " + k2 + " new customer message" + (k2>1?"s":"")}); }
+      if(ev.length) announce(ev);
+    }
+    seen = cur;
+  }catch(e){}
+}
+function startWatcher(){ stopWatcher(); seen = null; unseenN = 0; watchTick2(); watchT = setInterval(watchTick2, 15000); }
+function stopWatcher(){ clearInterval(watchT); document.title = titleBase; }
+window.addEventListener("focus", () => { unseenN = 0; document.title = titleBase; });
+function alertsTab(h){
+  const box = newBox(h);
+  const row = (k,l) => `<label class="tm-chk"><input type="checkbox" data-c="${k}" ${alertCfg[k]?"checked":""}> ${l}</label>`;
+  box.innerHTML = `<h3>🔔 Order Alerts</h3><p class="hint">While you're logged in, the dashboard checks every 15 seconds and dings when something new comes in. Keep this tab open!</p>
+    <div class="tm-chks">${row("sound","🔊 Play a sound")}${row("orders","🛒 New orders")}${row("club","💌 Slime Club signups")}${row("notify","🔔 Restock requests")}${row("chat","💬 Customer chat messages")}${row("desk","🖥️ Desktop notifications")}</div>
+    <div class="btnrow"><button class="btn" id="tmTestSnd">🔊 Test sound</button><button class="btn pink" id="tmNotifPerm">🖥️ Allow desktop notifications</button></div>
+    <p class="hint" id="tmPermNote" style="margin-top:8px"></p>
+    <h3 style="margin-top:16px">Recent alerts</h3><div>${alertLog.length ? alertLog.map(a => `<div class="tm-list-row"><span style="flex:1">${esc(a.text)}</span><span class="hint" style="margin:0">${fmtTime(a.at)}</span></div>`).join("") : '<p class="hint">Nothing yet. New orders will show up here. 🫧</p>'}</div>`;
+  box.querySelectorAll("[data-c]").forEach(c => c.onchange = () => { alertCfg[c.dataset.c] = c.checked; try{ localStorage.setItem("sv-vip-alerts", JSON.stringify(alertCfg)); }catch(e){} });
+  $("tmTestSnd").onclick = () => { const was = alertCfg.sound; alertCfg.sound = true; ding(); alertCfg.sound = was; };
+  const note = () => { $("tmPermNote").textContent = !("Notification" in window) ? "This browser doesn't support desktop notifications." : Notification.permission === "granted" ? "✅ Desktop notifications are allowed." : Notification.permission === "denied" ? "❌ Blocked. Allow them in your browser's site settings." : "Not allowed yet."; };
+  $("tmNotifPerm").onclick = async () => { try{ await Notification.requestPermission(); }catch(e){} note(); };
+  note();
+}
+
+/* ----- notes, content calendar, pricing ----- */
+function notesTab(h){
+  taskListBox(h,{path:"amy/notes", title:"📝 Founder Notes", hint:"Quick capture for ideas, to-dos and reminders.", placeholder:"Idea or reminder..."});
+  taskListBox(h,{path:"amy/content", title:"🗓️ Content Calendar", hint:"What are we posting, and when?", placeholder:"Fri: reel for Butterbeer Brew"});
+  const box = newBox(h);
+  let v = {cost:12, price:35, ship:5, batch:20}; try{ Object.assign(v, JSON.parse(localStorage.getItem("sv-pricing")||"{}")); }catch(e){}
+  box.innerHTML = `<h3>🧮 Pricing Calculator</h3><p class="hint">Cost vs price, so you know your real profit per jar.</p>
+    <div class="ctrls"><div><div class="hint" style="margin:0 0 3px">Cost per jar (AED)</div><input type="text" inputmode="decimal" data-p="cost" value="${v.cost}"></div><div><div class="hint" style="margin:0 0 3px">Selling price (AED)</div><input type="text" inputmode="decimal" data-p="price" value="${v.price}"></div><div><div class="hint" style="margin:0 0 3px">Packaging/shipping per order (AED)</div><input type="text" inputmode="decimal" data-p="ship" value="${v.ship}"></div><div><div class="hint" style="margin:0 0 3px">Jars per batch</div><input type="text" inputmode="numeric" data-p="batch" value="${v.batch}"></div></div>
+    <div class="tm-tiles" id="tmPcOut"></div>`;
+  const calc = () => {
+    box.querySelectorAll("[data-p]").forEach(i => v[i.dataset.p] = num(i.value));
+    try{ localStorage.setItem("sv-pricing", JSON.stringify(v)); }catch(e){}
+    const profit = v.price - v.cost - v.ship, margin = v.price ? Math.round(profit / v.price * 100) : 0;
+    $("tmPcOut").innerHTML = `<div class="tm-tile"><b>${profit.toFixed(1)}</b>profit per jar (AED)</div><div class="tm-tile"><b>${margin}%</b>margin</div><div class="tm-tile"><b>${(profit*v.batch).toFixed(0)}</b>profit per batch (AED)</div><div class="tm-tile"><b>${profit>0?Math.ceil((v.cost*v.batch)/profit):"-"}</b>jars to cover a batch</div>`;
+  };
+  box.querySelectorAll("[data-p]").forEach(i => i.oninput = calc); calc();
+}
+
+/* ============ BUSINESS TOOLS (Amy only) ============ */
+async function rawPut(p,v){ const r = await fetch(FB+p+".json",{method:"PUT",body:JSON.stringify(v)}); if(!r.ok) throw new Error("HTTP "+r.status); }
+async function rawDel(p){ const r = await fetch(FB+p+".json",{method:"DELETE"}); if(!r.ok) throw new Error("HTTP "+r.status); }
+const todayStr = () => localDay(new Date());
+function downloadFile(name, text, type){ const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text],{type:type||"text/plain"})); a.download = name; document.body.appendChild(a); a.click(); a.remove(); }
+const csvCell = v => '"' + String(v==null?"":v).replace(/"/g,'""') + '"';
+const flavorOpts = () => { try{ return FLAVORS.map(f => `<option value="${esc(f.id)}">${esc(f.emoji+" "+f.name)}</option>`).join(""); }catch(e){ return ""; } };
+const listFrom = o => Object.entries(o||{}).map(([id,v]) => ({id, ...v}));
+
+/* ----- inventory + restock requests ----- */
+async function inventoryTab(h){
+  const box = newBox(h); box.innerHTML = "<h3>📦 Inventory</h3><p class='hint'>Loading...</p>";
+  let orders, batches, notify;
+  try{ [orders, batches, notify] = await Promise.all([getOrders(), fbGet("amy/batches"), fetchJson("/notifyMe.json")]); }catch(e){ box.innerHTML = "<h3>📦 Inventory</h3>" + errHtml(); return; }
+  batches = batches || {}; notify = notify || {};
+  let thr = 3; try{ thr = Number(localStorage.getItem("sv-inv-thr")) || 3; }catch(e){}
+  const made = {}, first = {}, sold = {};
+  Object.values(batches).forEach(b => { made[b.flavor] = (made[b.flavor]||0) + num(b.qty); if(!first[b.flavor] || b.date < first[b.flavor]) first[b.flavor] = b.date; });
+  orders.forEach(o => { const day = o.createdAt ? localDay(o.createdAt) : ""; Object.entries(o.items||{}).forEach(([id,q]) => { if(first[id] && day >= first[id]) sold[id] = (sold[id]||0) + num(q); }); });
+  const onHand = id => (made[id]||0) - (sold[id]||0);
+  const status = id => { if(!made[id]) return ["—","not tracked"]; const v = onHand(id); return v <= 0 ? ["🚫","sold out"] : v <= thr ? ["⚠️","low"] : ["✅","ok"]; };
+  box.innerHTML = `<h3>📦 Inventory</h3><p class="hint">Log each batch you make. Jars sold from your orders are taken off automatically. "Low" means ${thr} or fewer.</p>
+    <div class="tm-list-row" style="font-size:.62rem;color:#777"><span style="flex:1">Flavour</span><span style="width:46px;text-align:center">Made</span><span style="width:46px;text-align:center">Sold</span><span style="width:64px;text-align:center">On hand</span></div>
+    ${(()=>{ try{ return FLAVORS.map(f => { const s = status(f.id); return `<div class="tm-list-row"><span style="flex:1">${esc(f.emoji+" "+f.name)}</span><span style="width:46px;text-align:center">${made[f.id]||0}</span><span style="width:46px;text-align:center">${sold[f.id]||0}</span><span style="width:64px;text-align:center">${s[0]} ${made[f.id]?onHand(f.id):""}</span></div>`; }).join(""); }catch(e){ return ""; } })()}
+    <div class="btnrow"><button class="btn pink" id="tmInvApply">🔄 Apply to my Stock tab</button><button class="btn mini" id="tmInvThr">Change "low" level</button></div>
+    <h3 style="margin-top:16px">➕ Log a batch</h3>
+    <div class="addrow"><select id="tmBfl">${flavorOpts()}</select><input type="text" id="tmBq" inputmode="numeric" placeholder="How many jars?" style="max-width:130px"><input type="text" id="tmBd" value="${todayStr()}" style="max-width:130px"></div>
+    <div class="addrow"><input type="text" id="tmBn" maxlength="60" placeholder="Note (e.g. opening stock, new batch)"><button class="btn" id="tmBadd">Add batch</button></div>
+    <h3 style="margin-top:12px;font-size:1rem">Recent batches</h3>${listFrom(batches).sort((a,b) => (b.at||0)-(a.at||0)).slice(0,12).map(b => `<div class="tm-list-row"><span style="flex:1">${esc(flavName(b.flavor))} · <b>${num(b.qty)}</b> jars · ${esc(b.date)}${b.note?" · "+esc(b.note):""}</span><button class="btn mini" data-del="${b.id}">✕</button></div>`).join("") || '<p class="hint">No batches yet. Add your current stock as the first batch (note: opening stock).</p>'}`;
+  $("tmBadd").onclick = async () => {
+    const q = num($("tmBq").value); if(q <= 0){ toast("Enter how many jars"); return; }
+    try{ await fbPut("amy/batches/"+uid(), {flavor:$("tmBfl").value, qty:q, date:$("tmBd").value.trim() || todayStr(), note:$("tmBn").value.trim(), at:Date.now()}); toast("Batch added 🧪"); h.innerHTML = ""; inventoryTab(h); }catch(e){ toast("Couldn't save 😭"); }
+  };
+  box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { try{ await fbDel("amy/batches/"+b.dataset.del); h.innerHTML = ""; inventoryTab(h); }catch(e){ toast("Couldn't delete 😭"); } });
+  $("tmInvThr").onclick = () => { const v = prompt("Mark a flavour as LOW when this many jars or fewer are left:", String(thr)); if(v == null) return; try{ localStorage.setItem("sv-inv-thr", String(Math.max(0, num(v)))); }catch(e){} h.innerHTML = ""; inventoryTab(h); };
+  $("tmInvApply").onclick = () => {
+    if(typeof DB === "undefined" || typeof persist !== "function"){ toast("Stock tab isn't available here"); return; }
+    let n = 0; FLAVORS.forEach(f => { if(!made[f.id]) return; const v = onHand(f.id); DB.stock[f.id] = v <= 0 ? "out" : v <= thr ? "low" : "instock"; n++; });
+    persist(); try{ renderStock(); logActivity("synced stock from inventory"); }catch(e){} toast("Stock tab updated for " + n + " flavours ✅ (remember to Publish)");
+  };
+
+  /* restock requests */
+  const rb = newBox(h);
+  const byP = {}; listFrom(notify).forEach(n => { (byP[n.productId] = byP[n.productId] || []).push(n); });
+  rb.innerHTML = `<h3>🔔 Restock Requests</h3><p class="hint">People waiting for a flavour to come back. Copy their emails, send the message, then clear the list.</p>` + (Object.keys(byP).length ? Object.entries(byP).map(([pid,list]) => `<div class="tm-rc"><b>${esc(flavName(pid))}</b> · ${list.length} waiting<div class="btnrow" style="margin-top:8px"><button class="btn mini" data-em="${esc(pid)}">📋 Copy emails</button><button class="btn mini pink" data-msg="${esc(pid)}">💌 Copy message</button><button class="btn mini" data-clr="${esc(pid)}">🧹 Clear list</button></div></div>`).join("") : '<p class="hint">No requests right now 🫧</p>');
+  rb.querySelectorAll("[data-em]").forEach(b => b.onclick = () => copyText(byP[b.dataset.em].map(x => x.email).join(", ")));
+  rb.querySelectorAll("[data-msg]").forEach(b => b.onclick = () => copyText(`Subject: ${flavName(b.dataset.msg)} is BACK 💚\n\nHi!\n\nYou asked us to let you know, so here it is: ${flavName(b.dataset.msg)} is back in stock at slimeville.fun 🫧 Jars go fast, so grab yours before it sells out again!\n\nSquish soon,\nAmy 🎀 SlimeVille`));
+  rb.querySelectorAll("[data-clr]").forEach(b => b.onclick = async () => { if(!confirm("Clear this list? Do it after you've emailed them.")) return; try{ for(const n of byP[b.dataset.clr]) await rawDel("/notifyMe/"+n.id); toast("Cleared 🧹"); h.innerHTML = ""; inventoryTab(h); }catch(e){ toast("Couldn't clear 😭"); } });
+}
+
+/* ----- packing list ----- */
+async function packingTab(h){
+  const box = newBox(h); box.innerHTML = "<h3>🧺 Packing List</h3><p class='hint'>Loading...</p>";
+  let orders; try{ orders = (await getOrders()).filter(o => !o.delivered); }catch(e){ box.innerHTML = "<h3>🧺 Packing List</h3>" + errHtml(); return; }
+  const tot = {}; orders.forEach(o => Object.entries(o.items||{}).forEach(([id,q]) => tot[id] = (tot[id]||0) + num(q)));
+  const areas = {}; orders.forEach(o => { const a = (o.area||"No area").trim(); (areas[a] = areas[a] || []).push(o); });
+  const jars = Object.values(tot).reduce((a,b) => a + b, 0);
+  let text = `🧺 PACKING LIST (${orders.length} orders, ${jars} jars)\n\nJARS TO PACK\n` + Object.entries(tot).sort((a,b) => b[1]-a[1]).map(([id,q]) => `• ${q}× ${flavName(id)}`).join("\n") + "\n\nDELIVERIES BY AREA\n" +
+    Object.entries(areas).map(([a,l]) => `\n📍 ${a}\n` + l.map(o => `  - ${o.name||"?"} ${o.phone?"("+o.phone+")":""}: ${itemsText(o)} · AED ${num(o.total)} ${o.paid?"✅ paid":"💸 COLLECT"}`).join("\n")).join("\n");
+  box.innerHTML = `<h3>🧺 Packing List</h3><p class="hint">Everything still to deliver, grouped so you can pack once and plan the route.</p>
+    <div class="tm-tiles"><div class="tm-tile"><b>${orders.length}</b>orders to deliver</div><div class="tm-tile"><b>${jars}</b>jars to pack</div><div class="tm-tile"><b>${Object.keys(areas).length}</b>areas</div><div class="tm-tile"><b>${orders.filter(o => !o.paid).length}</b>to collect cash</div></div>
+    ${orders.length ? `<h3 style="font-size:1rem">🫙 Jars to pack</h3>${Object.entries(tot).sort((a,b) => b[1]-a[1]).map(([id,q]) => `<div class="tm-list-row"><span style="flex:1">${esc(flavName(id))}</span><b>${q}</b></div>`).join("")}
+    <h3 style="font-size:1rem;margin-top:12px">📍 By area</h3>${Object.entries(areas).map(([a,l]) => `<div class="tm-rc"><b>${esc(a)}</b> · ${l.length} order${l.length>1?"s":""}${l.map(o => `<div class="hint" style="margin:6px 0 0">${esc(o.name||"?")}${o.phone?" · "+esc(o.phone):""} · ${esc(itemsText(o))} · AED ${num(o.total)} ${o.paid?"✅":"💸 collect"}</div>`).join("")}</div>`).join("")}` : '<p class="hint">Nothing to deliver. Take a break 🎀</p>'}
+    <div class="btnrow"><button class="btn pink" id="tmPkCopy">📋 Copy list</button><button class="btn" id="tmPkPrint">🖨️ Print</button></div>`;
+  $("tmPkCopy").onclick = () => copyText(text);
+  $("tmPkPrint").onclick = () => { const w = window.open("", "_blank"); if(!w){ toast("Allow pop-ups to print"); return; } w.document.write("<pre style='font:14px/1.6 system-ui;white-space:pre-wrap'>" + esc(text) + "</pre>"); w.document.close(); w.print(); };
+}
+
+/* ----- promos ----- */
+async function promosTab(h){
+  const box = newBox(h); box.innerHTML = "<h3>🎟️ Promo Codes</h3><p class='hint'>Loading...</p>";
+  let promos, orders; try{ [promos, orders] = await Promise.all([fetchJson("/promos.json"), getOrders()]); }catch(e){ box.innerHTML = "<h3>🎟️ Promo Codes</h3>" + errHtml(); return; }
+  promos = promos || {};
+  const used = {}; orders.forEach(o => { if(o.promoCode && o.promoCode !== "none"){ const c = String(o.promoCode).toUpperCase(); used[c] = used[c] || {n:0, rev:0}; used[c].n++; used[c].rev += num(o.total); } });
+  const rows = Object.entries(promos);
+  box.innerHTML = `<h3>🎟️ Promo Codes</h3><p class="hint">Make a code here and it works on the website right away. No upload needed. 🎉</p>
+    <div class="addrow"><input type="text" id="tmPc" maxlength="16" placeholder="CODE (e.g. BFF10)" style="text-transform:uppercase"><select id="tmPt"><option value="percent">% off</option><option value="free_delivery">Free delivery</option></select><input type="text" id="tmPp" inputmode="numeric" placeholder="% (e.g. 10)" style="max-width:100px"></div>
+    <div class="addrow"><input type="text" id="tmPl" maxlength="30" placeholder="Label shown to customers (optional)"><input type="text" id="tmPe" placeholder="Expires (YYYY-MM-DD, optional)" style="max-width:200px"><button class="btn" id="tmPadd">Create</button></div>
+    <h3 style="margin-top:14px;font-size:1rem">Your codes</h3>${rows.length ? rows.map(([c,p]) => `<div class="tm-list-row"><div style="flex:1"><b>${esc(c)}</b> <span class="pill ${p.active!==false?'on':''}">${p.active!==false?"live":"paused"}</span><div class="hint" style="margin:0">${p.type==="percent"?num(p.percent)+"% off":"free delivery"}${p.expires?" · expires "+esc(p.expires):""} · used ${used[c]?used[c].n:0}×${used[c]?" (AED "+used[c].rev+")":""}</div></div><button class="btn mini" data-t="${esc(c)}">${p.active!==false?"Pause":"Resume"}</button><button class="btn mini pink" data-d="${esc(c)}">✕</button></div>`).join("") : '<p class="hint">No custom codes yet.</p>'}
+    <h3 style="margin-top:14px;font-size:1rem">📊 All codes used on orders</h3>${Object.keys(used).length ? Object.entries(used).map(([c,u]) => `<div class="tm-list-row"><span style="flex:1">${esc(c)}</span><span>${u.n}× · AED ${u.rev}</span></div>`).join("") : '<p class="hint">No orders have used a code yet.</p>'}`;
+  $("tmPadd").onclick = async () => {
+    const code = $("tmPc").value.trim().toUpperCase().replace(/[^A-Z0-9]/g,""), type = $("tmPt").value, pct = num($("tmPp").value);
+    if(!code){ toast("Enter a code"); return; } if(type === "percent" && (pct <= 0 || pct > 90)){ toast("Percent must be 1 to 90"); return; }
+    const lab = $("tmPl").value.trim() || (type === "percent" ? pct + "% off 🎟️" : "Free delivery 🎟️"), exp = $("tmPe").value.trim();
+    if(exp && !/^\d{4}-\d{2}-\d{2}$/.test(exp)){ toast("Expiry should look like 2026-12-31"); return; }
+    const p = {type, label:lab, active:true, createdAt:Date.now()}; if(type === "percent") p.percent = pct; else p.discount = 5; if(exp) p.expires = exp;
+    try{ await rawPut("/promos/"+code, p); toast("Code created 🎟️"); h.innerHTML = ""; promosTab(h); }catch(e){ toast("Couldn't save 😭"); }
+  };
+  box.querySelectorAll("[data-t]").forEach(b => b.onclick = async () => { const c = b.dataset.t; try{ await rawPut("/promos/"+c, {...promos[c], active: promos[c].active === false}); h.innerHTML = ""; promosTab(h); }catch(e){ toast("Couldn't update 😭"); } });
+  box.querySelectorAll("[data-d]").forEach(b => b.onclick = async () => { if(!confirm("Delete this code?")) return; try{ await rawDel("/promos/"+b.dataset.d); h.innerHTML = ""; promosTab(h); }catch(e){ toast("Couldn't delete 😭"); } });
+}
+
+/* ----- reviews ----- */
+async function reviewsTab(h){
+  const box = newBox(h); box.innerHTML = "<h3>⭐ Reviews</h3><p class='hint'>Loading...</p>";
+  let pend, appr; try{ [pend, appr] = await Promise.all([fetchJson("/reviewsPending.json"), fetchJson("/reviews.json")]); }catch(e){ box.innerHTML = "<h3>⭐ Reviews</h3>" + errHtml(); return; }
+  const stars = n => "★".repeat(Math.max(1,Math.min(5,num(n)||5)));
+  const card = (r, btns) => `<div class="wallpost"><div><span class="who">${esc(r.name||"Someone")}${r.area?" · "+esc(r.area):""}</span> <span style="color:#e0a800">${stars(r.stars)}</span></div><div style="margin-top:6px">${esc(r.text)}</div><div class="btnrow">${btns}</div></div>`;
+  const P = listFrom(pend), A = listFrom(appr);
+  box.innerHTML = `<h3>⭐ Reviews</h3><p class="hint">Customers can leave a review on the site. You approve it here and it goes live. ✅</p>
+    <h3 style="font-size:1rem">⏳ Waiting for approval (${P.length})</h3>${P.length ? P.map(r => card(r, `<button class="btn mini" data-ok="${r.id}">✅ Approve</button><button class="btn mini pink" data-no="${r.id}">✕ Reject</button>`)).join("") : '<p class="hint">Nothing waiting 🫧</p>'}
+    <h3 style="font-size:1rem;margin-top:16px">🌟 Live on the site (${A.length})</h3>${A.length ? A.map(r => card(r, `<button class="btn mini pink" data-rm="${r.id}">Remove</button>`)).join("") : '<p class="hint">None yet.</p>'}
+    <h3 style="font-size:1rem;margin-top:16px">✍️ Add one yourself</h3><p class="hint">Got a nice DM? Add it here with their permission.</p>
+    <div class="addrow"><input type="text" id="tmRn" maxlength="30" placeholder="Name"><input type="text" id="tmRa" maxlength="30" placeholder="Area (optional)"><select id="tmRs"><option>5</option><option>4</option><option>3</option></select></div>
+    <textarea id="tmRt" maxlength="300" placeholder="Their review..."></textarea><div class="btnrow"><button class="btn" id="tmRadd">Publish it</button></div>`;
+  box.querySelectorAll("[data-ok]").forEach(b => b.onclick = async () => { const r = P.find(x => x.id === b.dataset.ok); try{ await rawPut("/reviews/"+r.id, {name:r.name, area:r.area||"", stars:num(r.stars)||5, text:r.text, at:Date.now()}); await rawDel("/reviewsPending/"+r.id); toast("Live on the site! ⭐"); h.innerHTML = ""; reviewsTab(h); }catch(e){ toast("Couldn't approve 😭"); } });
+  box.querySelectorAll("[data-no]").forEach(b => b.onclick = async () => { try{ await rawDel("/reviewsPending/"+b.dataset.no); h.innerHTML = ""; reviewsTab(h); }catch(e){ toast("Couldn't reject 😭"); } });
+  box.querySelectorAll("[data-rm]").forEach(b => b.onclick = async () => { if(!confirm("Remove this review from the site?")) return; try{ await rawDel("/reviews/"+b.dataset.rm); h.innerHTML = ""; reviewsTab(h); }catch(e){ toast("Couldn't remove 😭"); } });
+  $("tmRadd").onclick = async () => { const n = $("tmRn").value.trim(), t = $("tmRt").value.trim(); if(!n || !t){ toast("Add a name and a review"); return; } try{ await rawPut("/reviews/"+uid(), {name:n, area:$("tmRa").value.trim(), stars:num($("tmRs").value), text:t, at:Date.now()}); toast("Published! ⭐"); h.innerHTML = ""; reviewsTab(h); }catch(e){ toast("Couldn't save 😭"); } };
+}
+
+/* ----- shifts (Amy edits, everyone sees) ----- */
+const DAYS = [["mon","Mon"],["tue","Tue"],["wed","Wed"],["thu","Thu"],["fri","Fri"],["sat","Sat"],["sun","Sun"]];
+async function shiftsTab(h, editable){
+  const box = newBox(h); box.innerHTML = "<h3>📅 Weekly Shifts</h3><p class='hint'>Loading...</p>";
+  let data; try{ data = (await fbGet("shifts")) || {}; }catch(e){ box.innerHTML = "<h3>📅 Weekly Shifts</h3>" + errHtml(); return; }
+  const todayKey = DAYS[(new Date().getDay()+6)%7][0];
+  box.innerHTML = `<h3>📅 Weekly Shifts</h3><p class="hint">${editable?"Type who's doing what each day (packing, posting, deliveries...). Saves as you go. Everyone sees this.":"Who's doing what this week. Amy sets this."}</p>` +
+    DAYS.map(([k,l]) => `<div class="tm-rc" ${k===todayKey?'style="background:var(--yellow)"':""}><b>${l}${k===todayKey?" · today":""}</b>${ORDER.map(p => `<div class="addrow" style="margin:6px 0 0"><span style="width:70px;font-size:.72rem;font-weight:700;align-self:center">${esc(PEOPLE[p].name)}</span>${editable ? `<input type="text" data-d="${k}" data-p="${p}" maxlength="60" placeholder="off / packing / posting..." value="${esc((data[k]&&data[k][p])||"")}">` : `<span style="font-size:.78rem;font-weight:700;align-self:center">${esc((data[k]&&data[k][p])||"—")}</span>`}</div>`).join("")}</div>`).join("");
+  if(editable) box.querySelectorAll("[data-d]").forEach(i => i.onchange = async () => { try{ await fbPut("shifts/"+i.dataset.d+"/"+i.dataset.p, i.value.trim()); toast("Saved 📅"); }catch(e){ toast("Couldn't save 😭"); } });
+}
+
+/* ----- newsletter ----- */
+const NL_THEMES = {pink:["#FFE6F1","#FF4D88"], lilac:["#F3EBFF","#7C3AED"], mint:["#E5FBEF","#2BAE66"], peach:["#FFF0E3","#FF8C42"], lime:["#F1FFD9","#7ED321"]};
+const NL_INTROS = ["Fresh from the lab and straight to your inbox 🫧","Slime fam, we have news 💚","You asked, we mixed 🧪","A little squish to brighten your week 🎀","Something sparkly just dropped ✨"];
+function newsletterTab(h){
+  const box = newBox(h);
+  box.innerHTML = `<h3>📧 Newsletter Builder</h3><p class="hint">Fill it in, preview it, copy the HTML. All text is dark, never white, so it's always readable. 🖤</p>
+    <div class="ctrls"><input type="text" id="tmNs" placeholder="Subject line" value="New drop alert 🫧"><select id="tmNth">${Object.keys(NL_THEMES).map(k => `<option>${k}</option>`).join("")}</select></div>
+    <div class="addrow"><input type="text" id="tmNh" placeholder="Big headline" value="Something new is in the lab 🧪"></div>
+    <textarea id="tmNi" placeholder="Intro paragraph">${esc(pick(NL_INTROS))}</textarea>
+    <div class="ctrls"><select id="tmNf"><option value="">No featured flavour</option>${flavorOpts()}</select><input type="text" id="tmNb" placeholder="Why it's special (optional)"></div>
+    <div class="ctrls"><input type="text" id="tmNc" placeholder="Promo code (optional)"><input type="text" id="tmNct" placeholder="Promo text (e.g. 10% off this week)"></div>
+    <div class="ctrls"><input type="text" id="tmNbt" placeholder="Button text" value="Shop now 🛒"><input type="text" id="tmNbu" placeholder="Button link" value="https://slimeville.fun"></div>
+    <div class="addrow"><input type="text" id="tmNsg" placeholder="Sign-off" value="Squish soon, Amy 🎀 SlimeVille"></div>
+    <div class="btnrow"><button class="btn" id="tmNgen">👀 Preview</button><button class="btn pink" id="tmNhtml">📋 Copy HTML</button><button class="btn" id="tmNtxt">📋 Copy plain text</button></div>
+    <iframe id="tmNprev" style="width:100%;height:520px;border:3px solid var(--ink);border-radius:16px;margin-top:12px;background:#fff"></iframe>`;
+  const v = id => $(id).value.trim();
+  const build = () => {
+    const [bg, ac] = NL_THEMES[v("tmNth")] || NL_THEMES.pink, dark = "#1E1E2F";
+    const fl = v("tmNf"); let fname = ""; try{ const f = FLAVORS.find(x => x.id === fl); if(f) fname = f.emoji + " " + f.name; }catch(e){}
+    const p = s => `<p style="margin:0 0 14px;color:${dark};font:16px/1.7 Arial,sans-serif">${esc(s).replace(/\n/g,"<br>")}</p>`;
+    return `<!DOCTYPE html><html><body style="margin:0;padding:0;background:${bg}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${bg};padding:24px 12px"><tr><td align="center"><table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#FFFFFF;border:3px solid ${dark};border-radius:22px"><tr><td style="padding:26px 24px">
+<p style="margin:0 0 6px;color:${dark};font:bold 14px Arial,sans-serif;letter-spacing:1px">SLIMEVILLE 🫧</p>
+<h1 style="margin:0 0 16px;color:${dark};font:bold 28px/1.25 Arial,sans-serif">${esc(v("tmNh"))}</h1>${p(v("tmNi"))}
+${fname ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${bg};border:2px solid ${dark};border-radius:16px;margin:6px 0 16px"><tr><td style="padding:16px;color:${dark};font:16px/1.6 Arial,sans-serif"><b style="font-size:18px">${esc(fname)}</b>${v("tmNb")?"<br>"+esc(v("tmNb")):""}</td></tr></table>` : ""}
+${v("tmNc") ? `<p style="margin:0 0 16px;padding:14px;background:#FFF6C9;border:2px dashed ${dark};border-radius:14px;text-align:center;color:${dark};font:16px/1.5 Arial,sans-serif">${esc(v("tmNct"))}<br>Use code <b style="font-size:20px;letter-spacing:2px">${esc(v("tmNc").toUpperCase())}</b></p>` : ""}
+<p style="margin:0 0 18px;text-align:center"><a href="${esc(v("tmNbu"))}" style="display:inline-block;background:${ac};color:${dark};text-decoration:none;font:bold 16px Arial,sans-serif;padding:14px 28px;border:3px solid ${dark};border-radius:999px">${esc(v("tmNbt"))}</a></p>
+${p(v("tmNsg"))}<p style="margin:0;color:${dark};font:12px Arial,sans-serif;opacity:.7">You're getting this because you joined the SlimeVille Slime Club.</p>
+</td></tr></table></td></tr></table></body></html>`;
+  };
+  const prev = () => { $("tmNprev").srcdoc = build(); };
+  $("tmNgen").onclick = prev; $("tmNhtml").onclick = () => copyText(build());
+  $("tmNtxt").onclick = () => copyText([v("tmNs"), "", v("tmNh"), "", v("tmNi"), (()=>{ const f = v("tmNf"); try{ const x = FLAVORS.find(y => y.id === f); return x ? "\n" + x.emoji + " " + x.name + (v("tmNb") ? " - " + v("tmNb") : "") : ""; }catch(e){ return ""; } })(), v("tmNc") ? "\n" + v("tmNct") + " Code: " + v("tmNc").toUpperCase() : "", "\n" + v("tmNbt") + ": " + v("tmNbu"), "\n" + v("tmNsg")].join("\n"));
+  prev();
+}
+
+/* ----- expenses + profit ----- */
+const EXP_CATS = ["Ingredients","Jars & packaging","Scents & colours","Delivery","Marketing","Tools","Other"];
+async function expensesTab(h){
+  const box = newBox(h); box.innerHTML = "<h3>💸 Expenses & Profit</h3><p class='hint'>Loading...</p>";
+  let ex, orders; try{ [ex, orders] = await Promise.all([fbGet("amy/expenses"), getOrders()]); }catch(e){ box.innerHTML = "<h3>💸 Expenses & Profit</h3>" + errHtml(); return; }
+  const list = listFrom(ex).sort((a,b) => String(b.date).localeCompare(String(a.date)) || (b.at||0)-(a.at||0));
+  const mon = todayStr().slice(0,7);
+  const mEx = list.filter(e => String(e.date).slice(0,7) === mon), mSpend = mEx.reduce((s,e) => s + num(e.amount), 0);
+  const mRev = orders.filter(o => o.paid && o.createdAt && localDay(o.createdAt).slice(0,7) === mon).reduce((s,o) => s + num(o.total), 0);
+  const byCat = {}; mEx.forEach(e => byCat[e.cat] = (byCat[e.cat]||0) + num(e.amount));
+  const cmax = Math.max(1, ...Object.values(byCat)), profit = mRev - mSpend;
+  box.innerHTML = `<h3>💸 Expenses & Profit</h3><p class="hint">Log what you spend. Profit = money collected (paid orders) minus expenses, for this month.</p>
+    <div class="tm-tiles"><div class="tm-tile"><b>${mRev}</b>AED collected</div><div class="tm-tile"><b>${mSpend}</b>AED spent</div><div class="tm-tile"><b style="color:${profit>=0?"#2BAE66":"var(--pink)"}">${profit}</b>AED profit</div><div class="tm-tile"><b>${mRev?Math.round(profit/mRev*100):0}%</b>margin</div></div>
+    ${Object.keys(byCat).length ? `<h3 style="font-size:1rem">Where it went</h3>${Object.entries(byCat).sort((a,b) => b[1]-a[1]).map(([c,v]) => `<div class="tm-list-row"><span style="width:130px">${esc(c)}</span><div class="tm-prog" style="flex:1;margin:0;height:16px"><div style="width:${v/cmax*100}%"></div></div><b style="width:60px;text-align:right">${v}</b></div>`).join("")}` : ""}
+    <h3 style="margin-top:14px;font-size:1rem">➕ Add an expense</h3>
+    <div class="addrow"><input type="text" id="tmEd" value="${todayStr()}" style="max-width:130px"><select id="tmEc">${EXP_CATS.map(c => `<option>${esc(c)}</option>`).join("")}</select><input type="text" id="tmEa" inputmode="decimal" placeholder="AED" style="max-width:100px"></div>
+    <div class="addrow"><input type="text" id="tmEn" maxlength="60" placeholder="What was it? (e.g. 50 jars)"><button class="btn" id="tmEadd">Add</button></div>
+    <h3 style="margin-top:12px;font-size:1rem">Recent</h3>${list.slice(0,15).map(e => `<div class="tm-list-row"><span style="flex:1">${esc(e.date)} · ${esc(e.cat)}${e.note?" · "+esc(e.note):""}</span><b>${num(e.amount)}</b><button class="btn mini" data-del="${e.id}">✕</button></div>`).join("") || '<p class="hint">No expenses yet.</p>'}
+    <div class="btnrow"><button class="btn mini" id="tmEcsv">📋 Copy as CSV</button></div>`;
+  $("tmEadd").onclick = async () => { const a = num($("tmEa").value); if(a <= 0){ toast("Enter an amount"); return; } try{ await fbPut("amy/expenses/"+uid(), {date:$("tmEd").value.trim() || todayStr(), cat:$("tmEc").value, amount:a, note:$("tmEn").value.trim(), at:Date.now()}); toast("Added 💸"); h.innerHTML = ""; expensesTab(h); }catch(e){ toast("Couldn't save 😭"); } };
+  box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => { try{ await fbDel("amy/expenses/"+b.dataset.del); h.innerHTML = ""; expensesTab(h); }catch(e){ toast("Couldn't delete 😭"); } });
+  $("tmEcsv").onclick = () => copyText("date,category,amount,note\n" + list.map(e => [e.date, e.cat, num(e.amount), e.note||""].map(csvCell).join(",")).join("\n"));
+}
+
+/* ----- away mode ----- */
+async function awayTab(h){
+  const box = newBox(h); box.innerHTML = "<h3>🏖️ Away Mode</h3><p class='hint'>Loading...</p>";
+  let s; try{ s = (await fetchJson("/chatSettings.json")) || {}; }catch(e){ box.innerHTML = "<h3>🏖️ Away Mode</h3>" + errHtml(); return; }
+  box.innerHTML = `<h3>🏖️ Away Mode</h3><p class="hint">When it's on, customers who open the chat bubble on the site see your message at the top, so they know when to expect a reply.</p>
+    <p style="font-weight:700;font-size:.85rem">Status: ${s.away ? "🏖️ <b>Away is ON</b>" : "🟢 <b>You're online</b>"}</p>
+    <textarea id="tmAm" maxlength="160" placeholder="Message customers will see">${esc(s.message || "We're away right now 🫧 Leave a message and we'll reply as soon as we're back!")}</textarea>
+    <div class="addrow"><input type="text" id="tmAb" maxlength="40" placeholder="Back at (e.g. tomorrow 10am)" value="${esc(s.backAt||"")}"></div>
+    <div class="btnrow"><button class="btn pink" id="tmAon">🏖️ Turn Away ON</button><button class="btn" id="tmAoff">🟢 I'm back (turn OFF)</button></div>`;
+  const save = async away => { try{ await rawPut("/chatSettings", {away, message:$("tmAm").value.trim(), backAt:$("tmAb").value.trim(), at:Date.now()}); toast(away ? "Away mode ON 🏖️" : "Welcome back! 🟢"); h.innerHTML = ""; awayTab(h); }catch(e){ toast("Couldn't save 😭"); } };
+  $("tmAon").onclick = () => save(true); $("tmAoff").onclick = () => save(false);
+}
+
+/* ----- backup (used from Admin) ----- */
+async function backupEverything(){
+  try{
+    toast("Collecting everything... 💾");
+    const [orders, club, notify, reviews, pend, promos] = await Promise.all(["/orders","/club","/notifyMe","/reviews","/reviewsPending","/promos"].map(p => fetchJson(p+".json").catch(() => null)));
+    const stamp = todayStr();
+    downloadFile("slimeville-backup-"+stamp+".json", JSON.stringify({savedAt:new Date().toISOString(), orders, club, notifyMe:notify, reviews, reviewsPending:pend, promos}, null, 2), "application/json");
+    const rows = Object.values(orders||{}).map(o => [o.dateLabel||"", o.name||"", o.phone||"", o.email||"", o.area||"", o.payment||"", itemsText(o), num(o.total), o.paid?"paid":"unpaid", o.delivered?"delivered":"to deliver", o.promoCode||""].map(csvCell).join(","));
+    downloadFile("slimeville-orders-"+stamp+".csv", "date,name,phone,email,area,payment,items,total,paid,delivered,promo\n" + rows.join("\n"), "text/csv");
+    toast("Backup downloaded ✅ (2 files)");
+  }catch(e){ toast("Backup failed 😭"); }
+}
 /* ============ ADMIN (Amy only) ============ */
 const DEFAULT_ROSTER = [
   {id:"amy",emoji:"🎀",name:"Amy",role:"Co-Founder",kind:"founder",desc:"The mixing, the labels and the shop. Still hand-makes every jar like it's batch number one.",tag:"🇦🇪 Chief Slime Officer",catch:"slayyyyyyy"},
@@ -1554,6 +2057,22 @@ function adminTab(h){
     ab.querySelector("#tmAnnPost").onclick = async () => { const t = ab.querySelector("#tmAnnText").value.trim(); if(!t) return; try{ await fbPut("announcement",{text:t,by:PEOPLE[me].name,at:Date.now()}); toast("Pinned! 📌"); renderAnnouncement(); }catch(e){ toast("Couldn't save 😭"); } };
     ab.querySelector("#tmAnnClear").onclick = async () => { try{ await fbDel("announcement"); ab.querySelector("#tmAnnText").value = ""; toast("Removed"); renderAnnouncement(); }catch(e){ toast("Couldn't remove 😭"); } };
   })();
+
+  /* broadcast */
+  const bb = newBox(h);
+  bb.innerHTML = `<h3>📣 Broadcast to the team</h3><p class="hint">Send one message to everyone at once.</p><textarea id="tmBc" maxlength="300" placeholder="Packing day at 4pm, bring snacks!"></textarea>
+    <div class="tm-chks"><label class="tm-chk"><input type="checkbox" id="tmBcSquad" checked> Post in SlimeVille Squad chat</label><label class="tm-chk"><input type="checkbox" id="tmBcDm"> Also DM each person</label><label class="tm-chk"><input type="checkbox" id="tmBcPin"> Pin as announcement</label></div>
+    <div class="btnrow"><button class="btn pink" id="tmBcSend">📣 Send</button></div>`;
+  bb.querySelector("#tmBcSend").onclick = async () => {
+    const t = $("tmBc").value.trim(); if(!t){ toast("Write something first"); return; }
+    const txt = "📣 " + t;
+    try{
+      if($("tmBcSquad").checked) await sendToChat("squad", txt);
+      if($("tmBcDm").checked) for(const k of ORDER.filter(x => x !== me)) await sendToChat(dmId(me,k), txt);
+      if($("tmBcPin").checked){ await fbPut("announcement",{text:t,by:PEOPLE[me].name,at:Date.now()}); renderAnnouncement(); }
+      $("tmBc").value = ""; toast("Broadcast sent! 📣");
+    }catch(e){ toast("Couldn't send 😭"); }
+  };
 
   /* PINs */
   const pb = newBox(h);
@@ -1597,6 +2116,11 @@ function adminTab(h){
     draw();
   })();
 
+  /* backup */
+  const bk = newBox(h);
+  bk.innerHTML = `<h3>💾 Backup everything</h3><p class="hint">Downloads all orders, club members, restock requests, reviews and promo codes to your computer (a .json and an orders .csv). Do it once a week. 🫶</p><div class="btnrow"><button class="btn pink" id="tmBackup">💾 Download backup</button></div>`;
+  bk.querySelector("#tmBackup").onclick = backupEverything;
+
   /* moderation */
   const mb = newBox(h);
   mb.innerHTML = `<h3>🧹 Clean-up</h3><p class="hint">Amy-only powers. These can't be undone.</p><div class="btnrow"><button class="btn mini pink" id="tmClrWall">Clear the team wall</button><button class="btn mini pink" id="tmClrStats">Reset the tasks-done leaderboard</button></div>`;
@@ -1639,8 +2163,27 @@ function tabsFor(who){
     ];
     if(who === "amy") tabs.push({id:"tiny", label:"🫠 One Tiny Thing", render:page(h => counterBox(h,{path:"eliza/woman", title:"🫠 The 'One Tiny Thing' Counter", desc:"Press it every time you say 'quick favour'. It adds to Eliza's WOMAN!!!! counter.", unit:"quick favours (and counting)", btn:"One tiny thing...", start:"Be honest. How tiny was it really?", line:()=>pick(QF_LINES)}))});
     else tabs.push({id:"ai", label:"🤖 Just Use AI", render:page(h => counterBox(h,{path:"darina/stopai", title:"🤖 The 'Just Use AI' Button", desc:"Press it when you want the bot to do it. Darina's STOP USING AI counter goes up. You've been warned.", unit:"STOP USING AIs (shared with Darina)", btn:"Just use AI 😇", start:"Do it. See what happens.", line:()=>pick(IM_LINES)}))});
+    if(who === "imany") tabs.push({id:"shifts", label:"📅 Shifts", live:true, render:h => { h.innerHTML = ""; shiftsTab(h,false); }});
     tabs.push(horo, prof);
-    if(who === "amy") tabs.push({id:"admin", label:"👑 Admin", render:page(h => adminTab(h))});
+    if(who === "amy"){
+      tabs.push(
+        {id:"briefing", label:"🌅 Briefing", group:"vip", render:page(h => briefingTab(h))},
+        {id:"sales", label:"📈 Sales & Goals", group:"vip", render:page(h => salesTab(h))},
+        {id:"messenger", label:"💬 Order Messenger", group:"vip", render:page(h => messengerTab(h))},
+        {id:"clients", label:"🏅 Top Customers", group:"vip", render:page(h => clientsTab(h))},
+        {id:"alerts", label:"🔔 Alerts", group:"vip", render:page(h => alertsTab(h))},
+        {id:"notes", label:"📝 Notes & Planner", group:"vip", render:page(h => notesTab(h))},
+        {id:"admin", label:"👑 Admin", group:"vip", render:page(h => adminTab(h))},
+        {id:"inventory", label:"📦 Inventory", group:"biz", render:page(h => inventoryTab(h))},
+        {id:"packing", label:"🧺 Packing List", group:"biz", render:page(h => packingTab(h))},
+        {id:"promos", label:"🎟️ Promo Codes", group:"biz", render:page(h => promosTab(h))},
+        {id:"reviews", label:"⭐ Reviews", group:"biz", render:page(h => reviewsTab(h))},
+        {id:"shifts", label:"📅 Shifts", group:"biz", render:page(h => shiftsTab(h,true))},
+        {id:"newsletter", label:"📧 Newsletter", group:"biz", render:page(h => newsletterTab(h))},
+        {id:"expenses", label:"💸 Expenses", group:"biz", render:page(h => expensesTab(h))},
+        {id:"away", label:"🏖️ Away Mode", group:"biz", render:page(h => awayTab(h))}
+      );
+    }
     return tabs;
   }
   if(who === "eliza") return [
@@ -1651,6 +2194,7 @@ function tabsFor(who){
     {id:"woman", label:"😩 WOMAN!!!!", render:page(h => { counterBox(h,{path:"eliza/woman", title:"😩 The WOMAN!!!! Counter", desc:"Every time Amy says 'one tiny thing', press it.", unit:"times Amy said 'quick favour'", btn:"WOMAN!!!! 😭", start:"Press the button when it's too much.", line:()=>pick(WOMAN_A)+" "+pick(WOMAN_B)+" "+pick(WOMAN_C)}); genBox(h,G.woman()); })},
     {id:"reply", label:"💌 Reply Writer", render:page(h => genBox(h,G.reply()))},
     {id:"fore", label:"🔮 Amy Forecast", render:page(h => genBox(h,G.forecast()))},
+    {id:"shifts", label:"📅 Shifts", live:true, render:h => { h.innerHTML = ""; shiftsTab(h,false); }},
     wall, horo, prof
   ];
   if(who === "darina") return [
@@ -1661,6 +2205,7 @@ function tabsFor(who){
     {id:"stop", label:"🚫 STOP USING AI", render:page(h => { counterBox(h,{path:"darina/stopai", title:"🚫 The STOP USING AI Counter", desc:"Press every time someone suggests using the bot. (Yes, the irony. No, we're not discussing it.)", unit:"times said", btn:"STOP USING AIIIIIIIII 😭", start:"Press the button when someone says 'just use AI'.", line:()=>pick(STOP_A)+" "+pick(STOP_B)+" "+pick(STOP_C)}); genBox(h,G.stop()); })},
     {id:"cap", label:"✍️ Caption Lab", render:page(h => { genBox(h,{...G.caption(), savePath:"darina/captions"}); savedBox(h,"darina/captions","💾 Saved Captions"); })},
     {id:"hire", label:"👥 Hire Assistant", render:page(h => counterBox(h,{path:"darina/hired", title:"👥 Assistants Hired", desc:"Roya was the first. Why stop there?", unit:"extra assistants hired", btn:"Hire another assistant 💅", start:"Congratulations on your hiring spree.", line:()=>pick(HIRE_LINES)}))},
+    {id:"shifts", label:"📅 Shifts", live:true, render:h => { h.innerHTML = ""; shiftsTab(h,false); }},
     wall, horo, prof
   ];
   return [
@@ -1670,6 +2215,7 @@ function tabsFor(who){
     {id:"credit", label:"🏅 Credit Tracker", render:page(h => counterBox(h,{path:"roya/credit", title:"🏅 Credit Received", desc:"Roya does 90% of the work. Anyone can give her credit. Press it!", unit:"credits given (it was 0 for a while)", btn:"Give Roya credit 🏅", start:"Roya says: no credit needed, but this is nice.", line:()=>pick(["Credit logged! Roya is crying (happy).","Finally. A credit. Framed.","Roya: 'I already knew.' (I didn't.)","Noted. Roya's retirement fund: +1.","Roya has been promoted to Assistant to the Assistant, Senior.","Thank you!! Roya will be back at her desk shortly."])}))},
     {id:"done", label:"🫡 Already Did It", render:page(h => genBox(h,G.handled()))},
     {id:"notif", label:"🔔 Notifications", render:page(h => genBox(h,G.notif()))},
+    {id:"shifts", label:"📅 Shifts", live:true, render:h => { h.innerHTML = ""; shiftsTab(h,false); }},
     wall, horo, prof
   ];
 }
@@ -1697,7 +2243,7 @@ async function enter(who){
   tabDefs = tabsFor(who);
   const bar = $("tmTabs");
   bar.style.display = "flex";
-  bar.innerHTML = (PEOPLE[who].owner ? '<span class="tm-sep">🫧 Team</span>' : "") + tabDefs.map(t => `<button class="tab tm-tab" id="tmtab-${t.id}" data-id="${t.id}">${t.label}</button>`).join("");
+  bar.innerHTML = (PEOPLE[who].owner ? '<span class="tm-sep">🫧 Team</span>' : "") + tabDefs.map((t,i) => (t.group && !(tabDefs[i-1] && tabDefs[i-1].group === t.group) ? '<span class="tm-sep" style="flex-basis:100%;text-align:center">' + (t.group === "vip" ? "👑 VIP" : "💎 Business") + '</span>' : "") + `<button class="tab tm-tab" id="tmtab-${t.id}" data-id="${t.id}">${t.label}</button>`).join("");
   bar.querySelectorAll("button").forEach(b => b.onclick = () => showTab(b.dataset.id));
   if(!PEOPLE[who].owner) showTab(tabDefs[0].id);
   clearInterval(pollT); clearInterval(unreadT);
@@ -1709,9 +2255,11 @@ async function enter(who){
   }, 25000);
   unreadT = setInterval(refreshUnread, 9000);
   refreshUnread();
+  if(isSuper()){ startWatcher(); showBriefingModal(); }
 }
 function leave(){
-  clearInterval(pollT); clearInterval(unreadT); clearInterval(chatT);
+  clearInterval(pollT); clearInterval(unreadT); clearInterval(chatT); stopWatcher();
+  const mo = document.getElementById("tmModal"); if(mo) mo.remove();
   me = null; tabDefs = []; curTab = null; activeConv = null;
   $("tmTabs").style.display = "none"; $("tmTabs").innerHTML = "";
   $("page-team").classList.add("hidden");
